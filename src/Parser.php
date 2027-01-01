@@ -82,16 +82,24 @@ class Parser
                     return;
                 }
 
+                $offset = 0;
                 if (!empty($this->buffers)) {
-                    $this->buffers[] = $data;
-                    $data = \implode($this->buffers);
+                    if (\is_string($this->delimiter)) {
+                        // Only a delimiter overlapping the new chunk can start in the previous buffer.
+                        $offset = \max(0, \strlen($this->buffers[0]) - \strlen($this->delimiter) + 1);
+                        $this->buffers[0] .= $data;
+                        $data = $this->buffers[0];
+                    } else {
+                        $this->buffers[] = $data;
+                        $data = \implode($this->buffers);
+                    }
                     $this->buffers = [];
                 }
 
                 if (\is_int($this->delimiter)) {
                     $cutAt = $retainFrom = $this->delimiter;
                 } elseif (\is_string($this->delimiter)) {
-                    if (($cutAt = \strpos($data, $this->delimiter)) === false) {
+                    if (($cutAt = \strpos($data, $this->delimiter, $offset)) === false) {
                         return;
                     }
 

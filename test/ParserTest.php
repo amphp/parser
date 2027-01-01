@@ -119,6 +119,22 @@ class ParserTest extends TestCase
         self::assertTrue($ok);
     }
 
+    public function testDelimiterSpanningMultiplePushes(): void
+    {
+        $parser = new Parser((function () use (&$first, &$second): \Generator {
+            $first = yield "abab";
+            $second = yield "\r\n";
+        })());
+
+        $parser->push("startab");
+        $parser->push("a");
+        $parser->push("bX\r\ntail");
+
+        self::assertSame("start", $first);
+        self::assertSame("X", $second);
+        self::assertSame("tail", $parser->cancel());
+    }
+
     public function testThrowsOnInvalidYield(): void
     {
         $this->expectException(InvalidDelimiterError::class);
