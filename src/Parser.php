@@ -75,6 +75,7 @@ class Parser
         }
 
         $this->bufferLength += $length;
+        $consumed = 0;
 
         try {
             do {
@@ -91,23 +92,20 @@ class Parser
                 if (\is_int($this->delimiter)) {
                     $cutAt = $retainFrom = $this->delimiter;
                 } elseif (\is_string($this->delimiter)) {
-                    if (($cutAt = \strpos($data, $this->delimiter)) === false) {
+                    if (($cutAt = \strpos($data, $this->delimiter, $consumed)) === false) {
                         return;
                     }
 
+                    $cutAt -= $consumed;
                     $retainFrom = $cutAt + \strlen($this->delimiter);
                 } else {
                     $cutAt = $retainFrom = $this->bufferLength;
                 }
 
-                if ($this->bufferLength > $cutAt) {
-                    $send = \substr($data, 0, $cutAt);
-                    $data = \substr($data, $retainFrom);
-                } else {
-                    $send = $data;
-                    $data = '';
-                }
-
+                $send = $consumed === 0 && $this->bufferLength === $cutAt
+                    ? $data
+                    : \substr($data, $consumed, $cutAt);
+                $consumed += $retainFrom;
                 $this->bufferLength -= $retainFrom;
 
                 $this->delimiter = $this->filterDelimiter($this->generator->send($send));
@@ -121,8 +119,8 @@ class Parser
             $this->generator = null;
             throw $exception;
         } finally {
-            if (\strlen($data)) {
-                $this->buffers[] = $data;
+            if ($consumed < \strlen($data)) {
+                $this->buffers[] = $consumed ? \substr($data, $consumed) : $data;
             }
         }
     }
