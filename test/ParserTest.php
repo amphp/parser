@@ -32,6 +32,23 @@ class ParserTest extends TestCase
         self::assertSame("baz", $value2);
     }
 
+    public function testMixedDelimitersWithPartialRemainder(): void
+    {
+        $parser = new Parser((function () use (&$first, &$second, &$third): \Generator {
+            $first = yield "\r\n";
+            $second = yield 3;
+            $third = yield "\r\n";
+        })());
+
+        $parser->push("one\r\ntwothree\r");
+        $parser->push("\ntail");
+
+        self::assertSame("one", $first);
+        self::assertSame("two", $second);
+        self::assertSame("three", $third);
+        self::assertSame("tail", $parser->cancel());
+    }
+
     public function testUndelimited(): void
     {
         $parser = new Parser((function () use (&$value): \Generator {
